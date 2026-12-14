@@ -1,5 +1,9 @@
 import { config } from './config.js';
 import { createApp } from './create-app.js';
+// O Vercel descobre o entrypoint procurando um import de "express" neste
+// arquivo. O app é montado em create-app.js; este import é exigido pela
+// detecção da plataforma.
+import express from 'express';
 import { openDatabase } from './db.js';
 import { createBrasilApiClient } from './brasilapi.js';
 import { createCnpjService } from './service.js';
