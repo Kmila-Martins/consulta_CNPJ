@@ -5,11 +5,11 @@
   "description": "Consulta pública de CNPJ com dados da Receita Federal via BrasilAPI.",
   "type": "module",
   "engines": {
-    "node": ">=22.18.0"
+    "node": "22.x"
   },
   "scripts": {
-    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/server.js",
-    "dev": "node --watch --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/server.js",
+    "start": "node --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/start.js",
+    "dev": "node --watch --disable-warning=ExperimentalWarning --env-file-if-exists=.env src/start.js",
     "test": "node --disable-warning=ExperimentalWarning --test"
   },
   "dependencies": {

@@ -28,8 +28,9 @@ O navegador nunca fala direto com a BrasilAPI. Todo acesso externo passa pelo ba
 ```
 consulta-cnpj/
 ├── src/                        Backend — JavaScript (ESM), roda no Node.js
-│   ├── server.js               Ponto de entrada: monta dependências, sobe o HTTP, trata sinais
-│   ├── app.js                  Aplicação Express: rotas, segurança, estáticos, erros
+│   ├── start.js                Entrada local/Docker: monta dependências, sobe o HTTP, trata sinais
+│   ├── index.js                Entrada do Vercel: exporta o app como função serverless
+│   ├── create-app.js           Aplicação Express: rotas, segurança, estáticos, erros
 │   ├── config.js               Leitura e validação de variáveis de ambiente
 │   ├── cnpj.js                 Normalização, validação (dígitos) e formatação de CNPJ
 │   ├── errors.js               Classe AppError com código HTTP e código de negócio
@@ -78,7 +79,7 @@ consulta-cnpj/
 | Apresentação | HTML5 | `public/index.html`, `public/404.html` | Estrutura semântica, acessibilidade, sprite SVG |
 | Estilo | CSS3 | `public/css/style.css` | Layout com grid, responsivo, tema claro, impressão |
 | Interação | JavaScript (navegador, ESM por script clássico) | `public/js/app.js` | Máscara, fetch, render, URL, compartilhar, copiar |
-| HTTP | JavaScript (Node.js, ESM) | `src/app.js`, `src/server.js` | Rotas, middleware, subida e encerramento gracioso |
+| HTTP | JavaScript (Node.js, ESM) | `src/create-app.js`, `src/start.js`, `src/index.js` | Rotas, middleware, subida local e entrada serverless |
 | Domínio | JavaScript (Node.js, ESM) | `src/cnpj.js`, `src/service.js`, `src/overview.js` | Regras de CNPJ, cache, vitrine |
 | Integração | JavaScript (Node.js, ESM) | `src/brasilapi.js` | Cliente da fonte externa |
 | Persistência | SQL (via `node:sqlite`) | `src/db.js` | Schema e queries |
@@ -99,7 +100,7 @@ Nada de CDN, framework de frontend ou compilador. O navegador recebe só o que p
    - limpa para dígitos, valida os 2 dígitos verificadores
    - mostra skeleton, desabilita botão, chama GET /api/cnpj/00000000000191
 
-3. src/app.js
+3. src/create-app.js
    - valida formato do parâmetro (só dígitos e pontuação, até 32 chars)
    - valida dígitos verificadores com src/cnpj.js
    - aplica o limite por IP (src/rate-limit.js)
@@ -149,6 +150,8 @@ Modo WAL habilitado, `busy_timeout` de 5s. O JSON é guardado como veio da fonte
 
 O que **não** existe no banco, por decisão de privacidade: IP, user-agent, cookie, sessão, identificador de usuário. A contagem é agregada por empresa, nunca por pessoa.
 
+Quando o caminho é `:memory:`, `openDatabase` devolve um banco em memória com o mesmo contrato, sem tocar no disco. É o modo usado no Vercel, onde não há persistência entre instâncias.
+
 ---
 
 ## 6. API HTTP
@@ -166,7 +169,7 @@ Formato de erro único: `{ "error": { "code": "CODIGO", "message": "texto" } }`.
 
 ## 7. Segurança
 
-Cabeçalhos aplicados a todas as respostas em `src/app.js`:
+Cabeçalhos aplicados a todas as respostas em `src/create-app.js`:
 
 - `Content-Security-Policy` restritivo (`default-src 'self'`), já que a página não usa nada externo
 - `X-Content-Type-Options: nosniff`
@@ -201,11 +204,17 @@ A página tem uma interação principal (buscar e mostrar). HTML e JS puros carr
 **Por que servir dados desatualizados em vez de erro?**
 Uma consulta com dados de ontem ajuda mais que uma tela de erro, desde que o aviso seja claro. Por isso existe o `stale: true` com banner amarelo.
 
+**Por que dois pontos de entrada (`start.js` e `index.js`)?**
+`start.js` sobe um servidor HTTP normal, com `app.listen`, sinais e banco em disco — ideal para local e Docker. `index.js` apenas exporta o app como default, que é o formato que o Vercel procura para rodar tudo como uma função serverless. Separar evita que o Vercel tente executar o bootstrap de servidor.
+
+**Por que banco em memória no Vercel?**
+Funções serverless não têm disco persistente nem instância fixa. O banco em memória mantém cache e vitrine enquanto a instância estiver quente; ao esfriar, eles recomeçam. Consulta, validação e dados em si continuam funcionando normalmente.
+
 ---
 
 ## 9. Como estender
 
-- **Nova fonte de dados:** implemente outro cliente com a mesma interface de `brasilapi.js` (`fetchCnpj(cnpj)`) e injete em `server.js`.
+- **Nova fonte de dados:** implemente outro cliente com a mesma interface de `brasilapi.js` (`fetchCnpj(cnpj)`) e injete em `start.js` e `index.js`.
 - **Nova rota:** crie o handler em `app.js` e a lógica em um módulo próprio em `src/`.
 - **Novo campo na ficha:** já vem no JSON salvo; basta renderizar em `public/js/app.js`.
 - **Múltiplas instâncias:** troque o limite em memória por um contador compartilhado e mantenha o SQLite em um volume, ou migre o cache para Postgres.

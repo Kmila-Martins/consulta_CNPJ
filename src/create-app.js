@@ -114,7 +114,14 @@ export function createApp({ config, service, overview, limiter }) {
   );
 
   app.use((req, res) => {
-    res.status(404).sendFile(path.join(publicDir, '404.html'));
+    res.status(404).sendFile(path.join(publicDir, '404.html'), (error) => {
+      if (error && !res.headersSent) {
+        res
+          .status(404)
+          .type('html')
+          .send('<!doctype html><meta charset="utf-8"><title>Página não encontrada</title><h1>Página não encontrada</h1>');
+      }
+    });
   });
 
   app.use((error, req, res, next) => {

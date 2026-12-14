@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { createApp } from './app.js';
+import { createApp } from './create-app.js';
 import { openDatabase } from './db.js';
 import { createBrasilApiClient } from './brasilapi.js';
 import { createCnpjService } from './service.js';

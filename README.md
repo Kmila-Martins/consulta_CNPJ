@@ -133,6 +133,23 @@ cnpj.seudominio.com.br {
 
 Com Caddy ou Nginx na frente, mantenha `TRUST_PROXY=1` para o limite por IP enxergar o IP real. Se o app estiver exposto direto, use `TRUST_PROXY=0`.
 
+## Deploy no Vercel
+
+O projeto já está adaptado para o Vercel (função serverless + frontend no CDN):
+
+1. Envie o código para o GitHub.
+2. Em [vercel.com/new](https://vercel.com/new), importe o repositório.
+3. O Vercel detecta o Express em `src/index.js` sozinho — não configure build nem output.
+4. Clique em **Deploy**. Nenhuma variável de ambiente é obrigatória.
+
+O que muda no Vercel:
+
+- `public/**` é servido pelo CDN; `express.static()` é ignorado pela plataforma.
+- O banco vira memória (`DATABASE_PATH=:memory:` automático): a consulta funciona, mas cache, contadores e vitrine recomeçam quando a instância esfria.
+- `TRUST_PROXY` é ligado automaticamente para o limite por IP ler o IP real.
+
+Para persistência de cache e vitrine, prefira Railway/Render com disco, ou troque o banco por um serviço externo (ex.: Upstash Redis).
+
 ## Estrutura
 
 ```

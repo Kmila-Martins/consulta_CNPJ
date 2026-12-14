@@ -3,7 +3,77 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /**
- * Armazenamento local em SQLite.
+ * Banco em memória com o mesmo contrato do SQLite.
+ *
+ * Usado no Vercel (serverless), onde não há disco persistente nem garantia de
+ * instância fixa. Mantém cache e vitrine apenas enquanto a instância estiver
+ * quente, sem depender de módulo nativo nem de escrita em disco.
+ */
+export function createMemoryDatabase() {
+  const rows = new Map();
+
+  return {
+    getCompany(cnpj) {
+      return rows.get(cnpj) ?? null;
+    },
+
+    upsertCompany(cnpj, dataJson, fetchedAt) {
+      const existente = rows.get(cnpj);
+      rows.set(cnpj, {
+        cnpj,
+        data: dataJson,
+        fetched_at: fetchedAt,
+        search_count: existente?.search_count ?? 0,
+        last_searched_at: existente?.last_searched_at ?? null,
+      });
+    },
+
+    recordSearch(cnpj, at) {
+      const row = rows.get(cnpj);
+      if (!row) return;
+      row.search_count += 1;
+      row.last_searched_at = at;
+    },
+
+    recent(limit) {
+      return [...rows.values()]
+        .filter((row) => row.last_searched_at !== null)
+        .sort((a, b) => b.last_searched_at - a.last_searched_at)
+        .slice(0, limit)
+        .map((row) => ({ ...row }));
+    },
+
+    popular(limit) {
+      return [...rows.values()]
+        .filter((row) => row.search_count > 0)
+        .sort(
+          (a, b) =>
+            b.search_count - a.search_count ||
+            (b.last_searched_at ?? 0) - (a.last_searched_at ?? 0),
+        )
+        .slice(0, limit)
+        .map((row) => ({ ...row }));
+    },
+
+    stats() {
+      let companies = 0;
+      let lookups = 0;
+      for (const row of rows.values()) {
+        companies += 1;
+        lookups += row.search_count;
+      }
+      return { companies, lookups };
+    },
+
+    close() {},
+  };
+}
+
+/**
+ * Armazenamento local.
+ *
+ * Com um caminho de arquivo usa SQLite (disco). Com ':memory:' usa o banco em
+ * memória acima, indicado para ambientes serverless como o Vercel.
  *
  * Guardamos apenas:
  *  - o retrato (snapshot) dos dados públicos de cada CNPJ;
@@ -13,9 +83,11 @@ import { DatabaseSync } from 'node:sqlite';
  * Não guardamos IP, sessão, cookie ou qualquer identificação de quem consultou.
  */
 export function openDatabase(databasePath) {
-  if (databasePath !== ':memory:') {
-    mkdirSync(path.dirname(databasePath), { recursive: true });
+  if (databasePath === ':memory:') {
+    return createMemoryDatabase();
   }
+
+  mkdirSync(path.dirname(databasePath), { recursive: true });
 
   const db = new DatabaseSync(databasePath);
 
