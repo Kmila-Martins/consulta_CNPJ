@@ -1,0 +1,29 @@
+services:
+  consulta-cnpj:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Publicado só em localhost. Coloque Caddy/Nginx na frente para HTTPS.
+      - "127.0.0.1:3000:3000"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: /data/app.db
+      TRUST_PROXY: "1"
+      CACHE_TTL_HOURS: "24"
+      NOT_FOUND_TTL_MINUTES: "10"
+      STALE_RETRY_MINUTES: "5"
+      RATE_LIMIT_MAX: "30"
+      RATE_LIMIT_WINDOW_SECONDS: "60"
+    volumes:
+      - cnpj-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  cnpj-data:
