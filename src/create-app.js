@@ -101,6 +101,15 @@ export function createApp({ config, service, overview, limiter }) {
     });
   });
 
+  // No Vercel o express.static não é usado e a raiz não é resolvida pelo CDN.
+  // Servimos o index.html direto; em produção o arquivo entra no bundle da
+  // função via "includeFiles" no vercel.json.
+  app.get('/', (req, res, next) => {
+    res.sendFile(path.join(publicDir, 'index.html'), (error) => {
+      if (error) next();
+    });
+  });
+
   app.use(
     express.static(publicDir, {
       index: 'index.html',
